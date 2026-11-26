@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Every availability field is NULLABLE on purpose: null == UNKNOWN, never "available".
+model Hospital {
+  id            Int          @id @default(autoincrement())
+  name          String
+  area          String
+  lat           Float
+  lng           Float
+  ownership     String // BMC | GOVT | PRIVATE
+  level         Int // 1 = basic, 2 = secondary, 3 = tertiary
+  departments   String // JSON array e.g. ["CARDIOLOGY","TRAUMA"]
+  icuTotal      Int?
+  icuAvailable  Int?
+  genTotal      Int?
+  genAvailable  Int?
+  edCapacity    Int?
+  edLoad        Int?
+  readiness     String? // READY | LIMITED | FULL | UNAVAILABLE | null (unknown)
+  equipment     String // JSON { KEY: { total: n|null, available: n|null } }
+  dataSource    String       @default("SIMULATED") // SIMULATED | MANUAL_UPDATE | VERIFIED
+  feedType      String       @default("NONE") // NONE | MANUAL | API
+  lastUpdated   DateTime     @default(now())
+  specialists   Specialist[]
+  preAlerts     PreAlert[]
+}
+
+model Specialist {
+  id         Int      @id @default(autoincrement())
+  hospitalId Int
+  hospital   Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  specialty  String // CARDIOLOGIST | NEUROLOGIST | ...
+  label      String // roster slot, e.g. "Cardiologist #1" (no personal names stored)
+  onDuty     Boolean? // null = unknown
+  available  Boolean? // null = unknown
+}
+
+model Ambulance {
+  id       Int      @id @default(autoincrement())
+  callSign String
+  operator String // 108 | BMC | PRIVATE
+  lat      Float
+  lng      Float
+  status   String   @default("AVAILABLE") // AVAILABLE | DISPATCHED | TRANSPORTING
+  caseId   Int?
+  updated  DateTime @default(now())
+}
+
+model EmergencyCase {
+  id                 Int        @id @default(autoincrement())
+  patientCode        String     @unique
+  patientName        String?
+  age                Int
+  gender             String?
+  locationText       String
+  lat                Float
+  lng                Float
+  type               String
+  severity           String
+  description        String
+  requiredSpecialist String?
+  extraRequirements  String     @default("[]") // JSON array of equipment keys
+  status             String     @default("AWAITING_DISPATCH") // AWAITING_DISPATCH | DISPATCHED | COMPLETED | CANCELLED
+  ambulanceId        Int?
+  responseEtaMin     Float?
+  selectedHospitalId Int?
+  excludedHospitals  String     @default("[]") // JSON array of hospital ids that declined / were rejected
+  recommendation     String? // JSON snapshot of the engine output
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  preAlerts          PreAlert[]
+}
+
+model PreAlert {
+  id         Int           @id @default(autoincrement())
+  caseId     Int
+  case       EmergencyCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  hospitalId Int
+  hospital   Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  payload    String // JSON: privacy-minimised clinical summary
+  etaMin     Float
+  status     String        @default("SENT") // SENT | ACCEPTED | DECLINED | ARRIVED
+  declineReason String?
+  createdAt  DateTime      @default(now())
+  respondedAt DateTime?
+}
+
+model RoadHazard {
+  id       Int     @id @default(autoincrement())
+  name     String
+  kind     String // WATERLOGGED | CLOSED
+  scenario String // MONSOON | CLOSURE
+  lat      Float
+  lng      Float
+  radiusM  Float
+  severity Float // 0..1  (>= 0.8 treated as impassable)
+}
+
+model Setting {
+  key   String @id
+  value String
+}
