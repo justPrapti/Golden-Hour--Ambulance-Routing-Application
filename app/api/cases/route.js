@@ -4,6 +4,7 @@ import { createCase } from "@/lib/cases";
 import { EMERGENCY_TYPES, SEVERITIES } from "@/lib/engine/requirements";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET() {
   const rows = await prisma.emergencyCase.findMany({ orderBy: { createdAt: "desc" }, take: 100 });

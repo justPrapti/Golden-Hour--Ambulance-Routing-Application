@@ -1,3 +1,4 @@
+import { keepSimulatedFeedCurrent } from "@/lib/feed";
 import { NextResponse } from "next/server";
 import { prisma, hydrateHospital, getSettings, activeHazards, j } from "@/lib/db";
 import { TRAFFIC_ZONES } from "@/lib/seed.mjs";
@@ -7,6 +8,7 @@ import { recordSnapshot } from "@/lib/history";
 import { ensureDemoData } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // first load seeds demo cases (several OSRM calls)
 
 const regionOf = (h) => {
   if (h.lat > 19.17 && h.lng > 72.93) return "Thane belt";
@@ -17,6 +19,7 @@ const regionOf = (h) => {
 const isFull = (h) => h.readiness === "FULL" || h.readiness === "UNAVAILABLE" || (h.icuAvailable === 0 && h.genAvailable === 0);
 
 export async function GET() {
+  await keepSimulatedFeedCurrent();
   await ensureDemoData(); // synthetic demo cases on first load only
   const [hRows, ambulances, cases, alerts, settings] = await Promise.all([
     prisma.hospital.findMany({ include: { specialists: true } }),

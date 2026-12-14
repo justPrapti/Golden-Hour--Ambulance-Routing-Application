@@ -54,6 +54,7 @@ function RecCard({ r, i, focused, onFocus, onDispatch, selected, busy, alert }) 
         {r.etaMin - r.baseEtaMin >= 1 && <span className="text-xs text-warn">+{(r.etaMin - r.baseEtaMin).toFixed(0)} min simulated congestion</span>}
         {r.routeSource === "ESTIMATE" && <Badge tone="warn">Estimated (no routing)</Badge>}
         <Badge tone={CONF_TONE[r.confidence]}>Confidence {r.confidence.toLowerCase()}</Badge>
+        {r.bedAtArrival != null && <Badge tone={r.bedAtArrival >= 0.7 ? "ok" : r.bedAtArrival >= 0.5 ? "warn" : "bad"}>AI: bed free on arrival {Math.round(r.bedAtArrival * 100)}%</Badge>}
       </div>
       {r.verifyByPhone && <div className="mt-2 flex items-center gap-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"><Phone size={12} /> Data incomplete or stale – confirm availability by phone before arrival.</div>}
       <ul className="mt-2 space-y-0.5 text-xs">

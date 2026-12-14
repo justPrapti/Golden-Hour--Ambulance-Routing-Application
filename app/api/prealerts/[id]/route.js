@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { respondPreAlert } from "@/lib/cases";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /** body: { action: "ACCEPT" | "DECLINE" | "ARRIVED", reason? } */
 export async function PATCH(req, { params }) {

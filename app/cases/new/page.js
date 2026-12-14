@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, MapPin, Send } from "lucide-react";
+import { Loader2, MapPin, Send, Sparkles } from "lucide-react";
 import { usePoll } from "@/lib/use-poll";
 import { CitySnapshot, Hotspots } from "@/components/insights";
 import { Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select, Textarea } from "@/components/ui";
@@ -18,6 +18,20 @@ export default function NewCase() {
   const router = useRouter();
   const [f, setF] = useState({ patientName: "", age: "", gender: "", locationText: "", lat: "", lng: "", type: "CARDIAC_ARREST", severity: "CRITICAL", description: "", requiredSpecialist: "AUTO", extraRequirements: [] });
   const { data: dash } = usePoll("/api/dashboard", 8000);
+  const [ai, setAi] = useState(null);
+  // AI triage assist: debounced; only ever SUGGESTS. Nothing changes until the dispatcher clicks Apply.
+  useEffect(() => {
+    if (f.description.trim().length < 6) { setAi(null); return; }
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch("/api/ai/triage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: f.description }) });
+        const d = await r.json();
+        if (live) setAi(d);
+      } catch { if (live) setAi(null); }
+    }, 450);
+    return () => { live = false; clearTimeout(t); };
+  }, [f.description]);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState([]);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
@@ -73,7 +87,17 @@ export default function NewCase() {
               <div><Label>Severity *</Label>
                 <Select value={f.severity} onChange={(e) => set("severity", e.target.value)}>{SEVERITIES.map((s) => <option key={s} value={s}>{s[0] + s.slice(1).toLowerCase()}</option>)}</Select>
               </div>
-              <div className="sm:col-span-2"><Label>Brief condition</Label><Textarea rows={3} maxLength={500} value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="Symptoms / vitals relevant to the receiving team" /></div>
+              <div className="sm:col-span-2"><Label>Brief condition</Label><Textarea rows={3} maxLength={500} value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="Symptoms / vitals relevant to the receiving team" />
+                {ai?.ok && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl bg-primary/10 px-3 py-2 text-xs">
+                    <Sparkles size={14} className="text-primary" />
+                    <span><b>AI suggests:</b> {EMERGENCY_TYPES[ai.type].label} ({Math.round(ai.typeConfidence * 100)}%) · {ai.severity.toLowerCase()}{ai.redFlags.length ? ` · red flag: ${ai.redFlags.join(", ")}` : ""}</span>
+                    {ai.unsure && <span className="text-warn">low confidence, please check</span>}
+                    <Button type="button" size="sm" className="ml-auto" onClick={() => setF((p) => ({ ...p, type: ai.type, severity: ai.severity }))}>Apply</Button>
+                  </div>
+                )}
+                {ai && !ai.ok && <p className="mt-1 text-[11px] text-muted-foreground">{ai.reason}</p>}
+              </div>
               <div className="sm:col-span-2"><Label>Required specialist</Label>
                 <Select value={f.requiredSpecialist} onChange={(e) => set("requiredSpecialist", e.target.value)}>
                   <option value="AUTO">Auto (from emergency type)</option>{Object.entries(SPECIALISTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

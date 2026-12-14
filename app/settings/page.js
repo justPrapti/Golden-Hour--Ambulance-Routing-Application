@@ -18,6 +18,8 @@ export default function Settings() {
   const [s, setS] = useState(null);
   const [w, setW] = useState(null);
   const [msg, setMsg] = useState(null);
+  const [ai, setAi] = useState(null);
+  useEffect(() => { fetch("/api/ai/info").then((r) => r.json()).then(setAi).catch(() => {}); }, []);
   const load = () => fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((d) => { setS(d); setW(d.weights); });
   useEffect(() => { load(); }, []);
   if (!s) return <p className="text-sm text-muted-foreground">Loading…</p>;
@@ -68,11 +70,29 @@ export default function Settings() {
                   <option value="AUTO">Automatic by time of day (IST)</option><option value="PEAK">Force peak hour</option><option value="OFFPEAK">Force off-peak</option>
                 </Select>
               </div>
-              <Button variant="outline" onClick={async () => { if (!window.confirm("Reset all demo data (cases, pre-alerts, hospital edits)?")) return; await fetch("/api/admin/reset", { method: "POST" }); setMsg("Demo data reset."); load(); }}><RotateCcw size={14} /> Reset demo data</Button>
+              <Button variant="outline" onClick={async () => { if (!window.confirm("Reset all demo data (cases, pre-alerts, hospital edits)?")) return; const r = await fetch("/api/admin/reset", { method: "POST" }); setMsg(r.ok ? "Demo data reset." : "Reset is disabled on this deployment."); load(); }}><RotateCcw size={14} /> Reset demo data</Button>
             </CardBody>
           </Card>
         </div>
       </div>
+
+      {ai && (
+        <Card>
+          <CardHeader><CardTitle>AI model card</CardTitle><Badge tone="sim">Trained on synthetic data</Badge></CardHeader>
+          <CardBody className="grid gap-4 text-sm md:grid-cols-2">
+            <div>
+              <b>Bed-on-arrival predictor</b> (logistic regression)
+              <div className="mt-1 text-muted-foreground">Accuracy {(ai.availability.accuracy * 100).toFixed(1)}% vs {(ai.availability.baseline * 100).toFixed(1)}% baseline · AUC {ai.availability.auc.toFixed(2)} · Brier {ai.availability.brier.toFixed(3)}</div>
+              <div className="text-xs text-muted-foreground">{ai.availability.trainSize} simulated training cases, {ai.availability.testSize} held out.</div>
+            </div>
+            <div>
+              <b>Triage assist</b> (Naive Bayes text classifier)
+              <div className="mt-1 text-muted-foreground">{ai.triage.trainSize} synthetic phrases. Suggests type and severity; the dispatcher decides.</div>
+            </div>
+            <p className="text-xs text-muted-foreground md:col-span-2">These scores show the models learned the simulated data. They are not evidence of clinical or real-world accuracy.</p>
+          </CardBody>
+        </Card>
+      )}
 
       <Card>
         <CardHeader><CardTitle>Data provenance: what is real vs simulated</CardTitle></CardHeader>

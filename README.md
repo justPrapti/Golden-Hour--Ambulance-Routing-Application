@@ -36,7 +36,7 @@ If OSRM is unreachable the app falls back to a **labelled straight-line estimate
 4. **Explain**: per-component points, reasons, flags, why each other hospital was rejected or ranked lower, and a "nearest is not best" callout.
 5. **Pre-alert** sends a privacy-minimised summary (age band, condition, ETA; **no name/address/contact**). If the hospital declines, it is excluded, the engine re-ranks and the ambulance is auto-redirected.
 
-To swap in ML later, replace `scoreComponents` in `lib/engine/scoring.js`; inputs/outputs stay the same.
+The bed score already uses an ML predictor (see AI components). Other parts of `scoreComponents` in `lib/engine/scoring.js` can be swapped the same way.
 
 ## Real vs simulated (also shown in-app)
 
@@ -52,3 +52,24 @@ To swap in ML later, replace `scoreComponents` in `lib/engine/scoring.js`; input
 5. *Hospital readiness* → Wockhardt shows unknown data → engine refuses to assume availability.
 
 Decision support only; it never delays an ambulance or overrides clinical judgement.
+
+## AI components (run in-process, no API key)
+
+| Model | Where | What it does |
+|---|---|---|
+| Triage assist | `lib/ai/triage.js`, `POST /api/ai/triage` | Naive Bayes over words and word pairs. Suggests emergency type and severity from free text; red-flag terms raise severity. Never auto-applies. |
+| Bed-on-arrival predictor | `lib/ai/availability.js` | Logistic regression: probability a reported free bed is still free at arrival. Scales the bed score and flags risky picks. |
+
+Both are trained on **synthetic data**. Metrics (`GET /api/ai/info`) show fit to the simulator, not real-world or clinical accuracy. Retrain on real admission and dispatch logs before any real use. Data older than 4 hours gets no prediction.
+
+The hospital feed is simulated. After 2 hours idle, `lib/feed.js` shifts simulated timestamps forward (keeping their relative ages) so a deployed demo does not look stale. Manually edited records are never changed.
+
+## Deploy to Vercel
+
+Local dev uses SQLite; Vercel has no persistent disk, so the `vercel-build` script (`scripts/vercel-build.mjs`) converts the same schema to PostgreSQL at build time, creates tables, seeds hospitals once, then runs `next build`.
+
+1. Push to GitHub, then import the repo at vercel.com/new (Next.js preset).
+2. Storage → add **Neon Postgres** (Marketplace). It sets `DATABASE_URL` (and `DATABASE_URL_UNPOOLED`).
+3. Add `OSRM_URL` (default public demo server is fair-use only).
+4. Deploy. Demo cases appear on the first dashboard load.
+5. Optional: set `ALLOW_RESET=true` to enable the "Reset demo data" button (disabled in production by default).

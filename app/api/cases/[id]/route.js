@@ -3,6 +3,7 @@ import { prisma, serializeCase } from "@/lib/db";
 import { completeCase, dispatchCase, rerunMatching } from "@/lib/cases";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(_req, { params }) {
   const { id } = await params;

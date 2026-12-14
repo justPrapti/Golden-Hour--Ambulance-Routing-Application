@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node scripts/setup.mjs && next dev",
     "build": "node scripts/setup.mjs && next build",
+    "vercel-build": "node scripts/vercel-build.mjs",
     "start": "next start",
     "db:reset": "node scripts/setup.mjs --reset",
     "test": "node --test"
